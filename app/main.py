@@ -419,6 +419,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 emitted.append({"type": "text", "token": "Take your time — I'm listening whenever you're ready.", "last": True})
 
             reply_text = "".join(str(m.get("token", "")) for m in emitted if m.get("type") == "text").strip()
+            import re as _re
+            reply_text = _re.sub(r"^(?:\s*\[(?:Atom|Evening|Ara)\]\s*:?\s*)+", "", reply_text, flags=_re.I).strip()
             if any(m.get("type") == "end" for m in emitted):
                 job.update({"done": True, "end": True, "reply_text": reply_text, "audio_key": None, "mode": session.mode})
                 return

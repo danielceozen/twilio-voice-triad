@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -272,8 +273,9 @@ class ConversationRelayEngine:
             )
 
         if session.last_assistant_buffer.strip():
+            cleaned_buf = re.sub(r"^\s*\[(?:Atom|Evening|Ara)\]\s*:?\s*", "", session.last_assistant_buffer.strip(), flags=re.I)
             session.history.append(
-                {"role": "assistant", "content": f"{speaker_prefix}{session.last_assistant_buffer.strip()}"}
+                {"role": "assistant", "content": f"{speaker_prefix}{cleaned_buf}"}
             )
             session.trim_history()
 
