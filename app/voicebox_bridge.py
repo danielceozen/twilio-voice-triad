@@ -49,8 +49,8 @@ class VoiceboxBridge:
         return "ara"
 
     def _cache_key(self, char_key: str, engine: str, text: str) -> str:
-        # Include version tag so updated adult voice refs never collide with old cached clips.
-        digest = hashlib.sha256(f"v2|{char_key}|{engine}|{text}".encode("utf-8")).hexdigest()[:16]
+        # Include version tag so updated real Voicebox refs never collide with old cached clips.
+        digest = hashlib.sha256(f"v3|{char_key}|{engine}|{text}".encode("utf-8")).hexdigest()[:16]
         return f"vb_{char_key}_{digest}"
 
     def cached_wav_path(self, cache_key: str) -> Path | None:
