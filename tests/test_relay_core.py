@@ -216,6 +216,19 @@ class TestTwilioVoiceTriad(unittest.TestCase):
             await eng.handle_event(sess, {"type": "dtmf", "digit": "*"}, send, ref)
             self.assertEqual(sess.mode, "agent")
 
+            # Verify Twilio STT homophones ("Adam", "Aura", "put Ara on") switch reliably!
+            sess_npc = RelaySession(mode="npc", active_npc="evening")
+            for phrase, expected in [
+                ("switch to aura", "ara"),
+                ("can you put adam on", "atom"),
+                ("hey evening", "evening"),
+                ("let me talk to era", "ara"),
+                ("Adam", "atom"),
+            ]:
+                out.clear()
+                await eng.handle_event(sess_npc, {"type": "prompt", "voicePrompt": phrase, "last": True}, send, ref)
+                self.assertEqual(sess_npc.active_npc, expected, f"Failed for phrase: {phrase!r}")
+
         asyncio.run(_run())
 
     def test_honest_llm_unavailable_fallback(self) -> None:
@@ -325,7 +338,13 @@ class TestTwilioVoiceTriad(unittest.TestCase):
         self.assertTrue(r_npc.json()["ledger_verified"])
 
     def test_voicebox_cache_key_safety_and_twiml_fallback(self) -> None:
-        cfg = _make_settings(self.tmp_dir, allow_unsigned_dev=True, voicebox_url="http://127.0.0.1:19999")
+        cfg = _make_settings(
+            self.tmp_dir,
+            allow_unsigned_dev=True,
+            voicebox_url="http://127.0.0.1:19999",
+            modal_voice_url="",
+            modal_voice_key="",
+        )
         app = create_app(cfg)
         client = TestClient(app)
 

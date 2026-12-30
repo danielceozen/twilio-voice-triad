@@ -147,12 +147,21 @@ NPC_CHARACTERS: dict[str, NpcCharacter] = {
 
 NPC_DTMF_MAP = {char.dtmf: char.key for char in NPC_CHARACTERS.values()}
 
+# Include common Twilio phone STT homophones so voice handoffs never miss!
+_NPC_ALIASES: dict[str, str] = {
+    "atom": r"atom|adam|autumn|at\s+him|at\s+them|at\s+em|item",
+    "evening": r"evening|evenings|evie|eden",
+    "ara": r"ara|aura|era|aira|arra|arah|aria|are\s+a|r\s+a|a\s+ra|or\s+a",
+}
+
+_SWITCH_VERB = r"(?:switch(?:\s+me)?\s+to|talk\s+to|speak\s+(?:to|with)|ask|pass\s+(?:the\s+)?(?:mic|phone|line)?\s*to|put\s+|get\s+(?:me\s+)?|hand\s+(?:it\s+|the\s+mic\s+)?to|bring\s+(?:in|on)|let(?:\s+me)?\s+(?:talk|speak)\s+(?:to|with)|change\s+to|turn\s+to|hey|hi|hello|yo)"
+
 _CHAR_PATTERNS = {
-    key: re.compile(rf"\b(?:switch to|talk to|ask|pass (?:the mic )?to|let me speak to|hey|hi)\s+{key}\b", re.I)
+    key: re.compile(rf"\b{_SWITCH_VERB}\s*(?:the\s+)?(?:{_NPC_ALIASES[key]})(?:\s+on|\b)", re.I)
     for key in NPC_CHARACTERS
 }
 _CHAR_EXACT_PREFIX = {
-    key: re.compile(rf"^\s*{key}\s*[,:.!?]", re.I)
+    key: re.compile(rf"^\s*(?:{_NPC_ALIASES[key]})\s*(?:[,:.!?]|$)", re.I)
     for key in NPC_CHARACTERS
 }
 

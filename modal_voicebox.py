@@ -29,6 +29,7 @@ APP_NAME = "zen-voice-triad-gpu"
 REFS_VOL_NAME = "zen-voice-refs"
 CACHE_VOL_NAME = "chatterbox-hf-cache"
 SECRET_NAME = "voice-triad-secret"
+REFS_VERSION = "desktop-v3"
 
 app = modal.App(APP_NAME)
 refs_vol = modal.Volume.from_name(REFS_VOL_NAME, create_if_missing=True)
@@ -126,6 +127,7 @@ class ChatterboxGPU:
             "status": "ok",
             "engine": "chatterbox_turbo",
             "gpu": "T4",
+            "refs_version": REFS_VERSION,
             "auth_configured": bool(os.environ.get("VOICE_API_KEY")),
             "conds_cached": sorted(self.conds_cache.keys()),
             "profiles": sorted(self.conds_cache.keys()),
