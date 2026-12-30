@@ -49,7 +49,8 @@ class VoiceboxBridge:
         return "ara"
 
     def _cache_key(self, char_key: str, engine: str, text: str) -> str:
-        digest = hashlib.sha256(f"{char_key}|{engine}|{text}".encode("utf-8")).hexdigest()[:16]
+        # Include version tag so updated adult voice refs never collide with old cached clips.
+        digest = hashlib.sha256(f"v2|{char_key}|{engine}|{text}".encode("utf-8")).hexdigest()[:16]
         return f"vb_{char_key}_{digest}"
 
     def cached_wav_path(self, cache_key: str) -> Path | None:
@@ -189,6 +190,21 @@ class VoiceboxBridge:
                 if wp is not None:
                     out.append({**row, "bytes": wp.stat().st_size, "ready": True})
         return out
+
+    async def warmup(self) -> None:
+        """Fire-and-forget Modal T4 health ping so cold GPU boots during the call greeting."""
+        if not self.modal_url:
+            return
+        health_url = os.getenv("MODAL_HEALTH_URL", "").strip() or re.sub(
+            r"-speak(\.[a-z0-9-]+)?\.modal\.run$",
+            r"-health\1.modal.run",
+            self.modal_url,
+        )
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                await client.get(health_url)
+        except Exception:
+            pass
 
     async def synthesize(
         self,

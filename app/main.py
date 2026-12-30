@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
@@ -115,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = ConversationRelayEngine(cfg, ledger, intake_store)
     voicebox = VoiceboxBridge(cfg)
     vb_sessions: dict[str, RelaySession] = {}
+    vb_jobs: dict[str, dict[str, Any]] = {}
 
     app = FastAPI(title="Twilio Voice Triad", version=__version__)
     app.state.settings = cfg
@@ -350,7 +352,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.api_route("/twiml/voicebox", methods=["GET", "POST"])
     async def twiml_voicebox(request: Request, mode: str = Query(default="")) -> Response:
-        """Option B Twilio webhook: serves 100% local Voicebox cloned voices via <Play> + <Gather>."""
+        """Option B Twilio webhook: serves real cloned voices via <Play> + <Gather> (never blocks >15s)."""
         selected = mode.strip().lower() if mode.strip().lower() in {"agent", "npc"} else cfg.voice_mode
         form_data: dict[str, str] = {}
         if request.method == "POST":
@@ -364,7 +366,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         vb_sessions[call_sid] = RelaySession(mode=selected, call_sid=call_sid, caller_phone=form_data.get("From", ""))
         greeting = WELCOME_NPC_EN if selected == "npc" else WELCOME_AGENT_EN
         speaker = "atom" if selected == "npc" else "ara"
-        synth = await voicebox.synthesize(greeting, character=speaker, lang="en-US", timeout_s=60.0)
+
+        # Wake Modal T4 GPU in the background while the greeting plays!
+        asyncio.create_task(voicebox.warmup())
+        # Only use disk-cached greeting immediately (<20ms); otherwise <Say> instantly and let GPU finish warming.
+        try:
+            synth = await asyncio.wait_for(
+                voicebox.synthesize(greeting, character=speaker, lang="en-US", timeout_s=8.0),
+                timeout=8.5,
+            )
+        except Exception:
+            synth = {"ok": False}
         host = _resolve_public_host(request.headers, request.url.netloc, cfg)
         proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip().lower()
         base_http = f"{proto}://{host}"
@@ -372,8 +384,71 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         action_url = f"{base_http}/api/voicebox/turn?mode={selected}"
         return Response(content=_build_voicebox_play_twiml(audio_url, greeting, action_url), media_type="application/xml")
 
+    def _build_wait_twiml(poll_url: str, say_hint: str | None = None) -> str:
+        from xml.sax.saxutils import escape
+
+        hint = f"  <Say>{escape(say_hint)}</Say>\n" if say_hint else ""
+        return (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            "<Response>\n"
+            f"{hint}"
+            '  <Pause length="2"/>\n'
+            f'  <Redirect method="POST">{escape(poll_url)}</Redirect>\n'
+            "</Response>"
+        )
+
+    async def _run_voicebox_job(job_id: str, session: RelaySession, digit: str, speech: str) -> None:
+        job = vb_jobs[job_id]
+        emitted: list[dict[str, Any]] = []
+        active_task_ref: dict[str, asyncio.Task[None] | None] = {"task": None}
+
+        async def collect(payload: dict[str, Any]) -> None:
+            emitted.append(payload)
+
+        try:
+            if digit:
+                await engine.handle_event(session, {"type": "dtmf", "digit": digit}, collect, active_task_ref)
+            elif speech:
+                await engine.handle_event(
+                    session, {"type": "prompt", "voicePrompt": speech, "lang": session.lang, "last": True}, collect, active_task_ref
+                )
+                task = active_task_ref.get("task")
+                if task:
+                    await asyncio.wait_for(task, timeout=25.0)
+            else:
+                emitted.append({"type": "text", "token": "Take your time — I'm listening whenever you're ready.", "last": True})
+
+            reply_text = "".join(str(m.get("token", "")) for m in emitted if m.get("type") == "text").strip()
+            if any(m.get("type") == "end" for m in emitted):
+                job.update({"done": True, "end": True, "reply_text": reply_text, "audio_key": None, "mode": session.mode})
+                return
+            speaker = session.active_npc if session.mode == "npc" else "ara"
+            synth = await voicebox.synthesize(reply_text, character=speaker, lang=session.lang, timeout_s=95.0)
+            job.update(
+                {
+                    "done": True,
+                    "end": False,
+                    "reply_text": reply_text,
+                    "audio_key": synth.get("cache_key") if synth.get("ok") else None,
+                    "mode": session.mode,
+                    "speaker": speaker,
+                }
+            )
+        except Exception as exc:
+            job.update(
+                {
+                    "done": True,
+                    "end": False,
+                    "reply_text": "One moment, I ran into a snag — please try saying that again.",
+                    "audio_key": None,
+                    "error": type(exc).__name__,
+                    "mode": session.mode,
+                }
+            )
+
     @app.post("/api/voicebox/turn")
     async def api_voicebox_turn(request: Request, mode: str = Query(default="")) -> Response:
+        """Never exceeds Twilio's 15s limit: runs LLM+GPU in background and uses <Pause>/<Redirect> poll."""
         raw_body = (await request.body()).decode("utf-8", errors="ignore")
         form_data = {k: v for k, v in parse_qsl(raw_body, keep_blank_values=True)} if "=" in raw_body else {}
         selected = mode.strip().lower() if mode.strip().lower() in {"agent", "npc"} else cfg.voice_mode
@@ -385,40 +460,59 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         session = vb_sessions.setdefault(
             call_sid, RelaySession(mode=selected, call_sid=call_sid, caller_phone=form_data.get("From", ""))
         )
-        emitted: list[dict[str, Any]] = []
-        active_task_ref: dict[str, asyncio.Task[None] | None] = {"task": None}
-
-        async def collect(payload: dict[str, Any]) -> None:
-            emitted.append(payload)
-
         digit = (form_data.get("Digits") or "").strip()
         speech = (form_data.get("SpeechResult") or "").strip()
-        if digit:
-            await engine.handle_event(session, {"type": "dtmf", "digit": digit}, collect, active_task_ref)
-        elif speech:
-            await engine.handle_event(
-                session, {"type": "prompt", "voicePrompt": speech, "lang": session.lang, "last": True}, collect, active_task_ref
-            )
-            task = active_task_ref.get("task")
-            if task:
-                await asyncio.wait_for(task, timeout=25.0)
-        else:
-            emitted.append({"type": "text", "token": "Take your time — I'm listening whenever you're ready.", "last": True})
+        job_id = uuid.uuid4().hex[:12]
+        vb_jobs[job_id] = {"done": False, "polls": 0, "call_sid": call_sid, "mode": session.mode}
+        if len(vb_jobs) > 200:
+            oldest = next(iter(vb_jobs))
+            vb_jobs.pop(oldest, None)
 
-        reply_text = "".join(str(m.get("token", "")) for m in emitted if m.get("type") == "text").strip()
-        if any(m.get("type") == "end" for m in emitted):
-            from xml.sax.saxutils import escape
-            vb_sessions.pop(call_sid, None)
-            return Response(content=f'<?xml version="1.0" encoding="UTF-8"?><Response><Say>{escape(reply_text)}</Say><Hangup/></Response>', media_type="application/xml")
+        task = asyncio.create_task(_run_voicebox_job(job_id, session, digit, speech))
+        # Fast path: wait up to 7s for warm GPU/cached turns to reply immediately without a <Pause>.
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout=7.0)
+        except asyncio.TimeoutError:
+            pass
 
-        speaker = session.active_npc if session.mode == "npc" else "ara"
-        synth = await voicebox.synthesize(reply_text, character=speaker, lang=session.lang, timeout_s=60.0)
         host = _resolve_public_host(request.headers, request.url.netloc, cfg)
         proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip().lower()
         base_http = f"{proto}://{host}"
-        audio_url = f"{base_http}/api/voicebox/audio/{synth['cache_key']}" if synth.get("ok") else None
-        action_url = f"{base_http}/api/voicebox/turn?mode={session.mode}"
+        return _render_voicebox_job(job_id, base_http)
+
+    def _render_voicebox_job(job_id: str, base_http: str) -> Response:
+        from xml.sax.saxutils import escape
+
+        job = vb_jobs.get(job_id)
+        if not job:
+            return Response(content=_build_voicebox_play_twiml(None, "Sorry, I lost that turn. Please try again.", f"{base_http}/api/voicebox/turn"), media_type="application/xml")
+        if not job.get("done"):
+            job["polls"] = int(job.get("polls", 0)) + 1
+            if job["polls"] > 35:
+                vb_jobs.pop(job_id, None)
+                return Response(content=_build_voicebox_play_twiml(None, "Still warming up the voice GPU — please try again in a second.", f"{base_http}/api/voicebox/turn?mode={job.get('mode','npc')}"), media_type="application/xml")
+            hint = "Still thinking, one second." if job["polls"] == 2 else None
+            return Response(content=_build_wait_twiml(f"{base_http}/api/voicebox/poll/{job_id}", say_hint=hint), media_type="application/xml")
+
+        vb_jobs.pop(job_id, None)
+        reply_text = str(job.get("reply_text") or "")
+        if job.get("end"):
+            vb_sessions.pop(str(job.get("call_sid") or ""), None)
+            return Response(content=f'<?xml version="1.0" encoding="UTF-8"?><Response><Say>{escape(reply_text)}</Say><Hangup/></Response>', media_type="application/xml")
+        audio_url = f"{base_http}/api/voicebox/audio/{job['audio_key']}" if job.get("audio_key") else None
+        action_url = f"{base_http}/api/voicebox/turn?mode={job.get('mode','npc')}"
         return Response(content=_build_voicebox_play_twiml(audio_url, reply_text, action_url), media_type="application/xml")
+
+    @app.post("/api/voicebox/poll/{job_id}")
+    async def api_voicebox_poll(job_id: str, request: Request) -> Response:
+        raw_body = (await request.body()).decode("utf-8", errors="ignore")
+        form_data = {k: v for k, v in parse_qsl(raw_body, keep_blank_values=True)} if "=" in raw_body else {}
+        if not _validate_http_signature(request, form_data):
+            ledger.append("signature_rejected", form_data.get("CallSid", "vb"), "npc", {"path": f"/api/voicebox/poll/{job_id}"})
+            return Response(content="Forbidden: invalid Twilio signature", status_code=403)
+        host = _resolve_public_host(request.headers, request.url.netloc, cfg)
+        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip().lower()
+        return _render_voicebox_job(job_id, f"{proto}://{host}")
 
     @app.post("/api/outbound")
     async def api_outbound(req: OutboundRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:

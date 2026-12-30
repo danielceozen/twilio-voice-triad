@@ -68,7 +68,7 @@ def _check_auth(auth_header: str | None) -> bool:
 @app.cls(
     image=image,
     gpu="T4",
-    scaledown_window=180,
+    scaledown_window=300,
     timeout=120,
     volumes={"/refs": refs_vol, "/hf_cache": cache_vol},
     secrets=[modal.Secret.from_name(SECRET_NAME)],
@@ -88,7 +88,8 @@ class ChatterboxGPU:
         refs_vol.reload()
         for wav_file in sorted(Path("/refs").glob("*.wav")):
             key = wav_file.stem.replace("_adult_29s", "").strip().lower()
-            if key in self.conds_cache:
+            # Prefer grown-up voice samples when both exist.
+            if key in self.conds_cache and "adult" not in wav_file.stem.lower():
                 continue
             self.ref_paths[key] = str(wav_file)
             self.model.prepare_conditionals(str(wav_file))

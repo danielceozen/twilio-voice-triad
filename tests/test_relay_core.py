@@ -343,6 +343,11 @@ class TestTwilioVoiceTriad(unittest.TestCase):
         self.assertEqual(mc.status_code, 200)
         self.assertEqual(mc.json(), {"clips": []})
 
+        # Async turn polling endpoint responds safely and validates unknown jobs cleanly.
+        tp = client.post("/api/voicebox/poll/nonexistent12")
+        self.assertEqual(tp.status_code, 200)
+        self.assertIn("<Gather", tp.text)
+
 
 if __name__ == "__main__":
     unittest.main()
