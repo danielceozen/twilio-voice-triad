@@ -313,8 +313,13 @@ class TestTwilioVoiceTriad(unittest.TestCase):
         self.assertIn("zenhypnosis.org", r_es.json()["spoken_reply"])
         self.assertIn("sin fines de lucro", r_es.json()["spoken_reply"])
 
-        # NPC mode DTMF 6 live sponsor shoutout
-        r_npc = client.post("/api/simulate", json={"mode": "npc", "dtmf": "6"})
+        # NPC mode DTMF 3 switches cleanly to Ara (3-voice Triad lineup)
+        r_ara = client.post("/api/simulate", json={"mode": "npc", "dtmf": "3"})
+        self.assertEqual(r_ara.status_code, 200)
+        self.assertEqual(r_ara.json()["active_npc"], "ara")
+
+        # NPC mode DTMF 4 live sponsor shoutout
+        r_npc = client.post("/api/simulate", json={"mode": "npc", "dtmf": "4"})
         self.assertEqual(r_npc.status_code, 200)
         self.assertIn("zenhypnosis.org", r_npc.json()["spoken_reply"])
         self.assertTrue(r_npc.json()["ledger_verified"])

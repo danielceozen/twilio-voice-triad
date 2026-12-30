@@ -10,8 +10,8 @@ One FastAPI + WebSocket engine powers **both hackathon tracks** with a live mode
    - DTMF quick menu: `1` 60-second box-breathing reset · `2` 501(c)(3) nonprofit info · `3` callback intake request · `4` Zen Hypnosis community spotlight (`zenhypnosis.org`, EN/ES) · `9` English/Spanish dynamic switching · `*` enter Triad Squad NPC room
    - Atomic, thread-safe callback intake persistence (`data/callbacks.jsonl`, phone numbers masked to last 4)
 2. **Track 2 — The Voice-First NPC (`/twiml/npc`)**: *Triad Squad Live Phone Room*
-   - Five distinct AI characters sharing **live conversation memory** across one call: **Atom**, **Evening**, **Leo**, **Ara**, and **Celtic**
-   - Pass the mic by voice (*"Switch to Evening"*) or DTMF `1`–`5`, emitting ConversationRelay `language` voice-switching frames live mid-call; press `6` (or ask for a *"shoutout"* / *"sponsor read"*) for a personality-matched **Zen Hypnosis** spotlight (`zenhypnosis.org`)
+   - Three distinct AI characters sharing **live conversation memory** across one call: **Atom (`1`)**, **Evening (`2`)**, and **Ara (`3`)** — each backed by its own dedicated cloned voice profile on Modal T4 GPU (zero duplicate fallback voices)
+   - Pass the mic by voice (*"Switch to Evening"*) or DTMF `1`–`3`, emitting ConversationRelay `language` voice-switching frames live mid-call; press `4` (or ask for a *"shoutout"* / *"sponsor read"*) for a personality-matched **Zen Hypnosis** spotlight (`zenhypnosis.org`)
    - Full barge-in **interruption handling**: cancels active token stream immediately and truncates shared memory to Twilio's `utteranceUntilInterrupt`
 
 ## Architecture

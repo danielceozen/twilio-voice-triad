@@ -351,7 +351,7 @@ class ConversationRelayEngine:
                 if target:
                     await self._switch_npc(session, target, send)
                     return True
-                if digit == "6":
+                if digit == "4":
                     spot = NPC_SPONSOR_SPOTS.get(session.active_npc, NPC_SPONSOR_SPOTS["atom"])
                     session.tool_calls += 1
                     self.ledger.append("tool_promo_spot", session.call_sid, session.mode, {"character": session.active_npc})
@@ -360,7 +360,7 @@ class ConversationRelayEngine:
                     return True
                 await self._send_text(
                     send,
-                    "Press 1 for Atom, 2 for Evening, 3 for Leo, 4 for Ara, 5 for Celtic, 6 for a Zen Hypnosis shoutout, or star to return to the hotline.",
+                    "Press 1 for Atom, 2 for Evening, 3 for Ara, 4 for a Zen Hypnosis shoutout, or star to return to the hotline.",
                     session,
                     last=True,
                 )

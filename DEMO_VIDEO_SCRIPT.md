@@ -22,10 +22,10 @@ Format: Screen recording + real phone call on speakerphone (clear audio, quiet r
 ## 1:05 – 1:50 | Live Call — Track 2: Voice-First NPC (`/twiml/npc`)
 - **Visual:** Stay on the **exact same call!**
 - **Show:**
-  1. Press **`*`** → Switches live into the **Triad Squad Voice Room** (`Atom`, `Evening`, `Leo`, `Ara`, `Celtic`).
+  1. Press **`*`** → Switches live into the **Triad Squad Voice Room** (**Atom**, **Evening**, and **Ara** — 3 distinct real cloned voices).
   2. Say *"Switch to Evening"* (or press **`2`**) → shares live room memory across characters.
-  3. Press **`6`** → personality-matched **Zen Hypnosis shoutout** (`zenhypnosis.org`).
-  4. Play one quick clip from the **Modal T4 GPU cloned voice** cache (`Atom` / `Evening` / `Ara`).
+  3. Press **`4`** → personality-matched **Zen Hypnosis shoutout** (`zenhypnosis.org`).
+  4. Press **`3`** → **Ara** (calm advisor/gatekeeper) wraps up cleanly.
 
 ## 1:50 – 2:25 | Real Engineering Proof (Security + Benchmarks)
 - **Visual:** Browser tab showing **README benchmark table** + **`/api/ledger/verify` (`verified: true`)** + **Modal deployment**.
