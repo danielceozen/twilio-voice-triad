@@ -7,7 +7,7 @@
  * Deploy:
  *   1. Cloudflare Dashboard -> Workers & Pages -> Create -> Create Worker
  *   2. Paste this file -> Deploy
- *   3. Settings -> Triggers -> Cron Triggers -> Add: `*/10 * * * *`
+ *   3. Settings -> Triggers -> Cron Triggers -> Add: every 10 min (cron: "star/10 * * * *")
  */
 
 const TARGET_URL = "https://twilio-voice-triad.onrender.com/health";
