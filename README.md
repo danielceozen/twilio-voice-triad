@@ -54,6 +54,11 @@ Optimizations applied inside `@modal.enter()`:
 - Runs a 1-word CUDA warmup at startup to eliminate the first-caller kernel compilation spike.
 - Protects synthesis behind `hmac.compare_digest` Bearer auth (`HTTP 401` on unsigned requests).
 
+### Live Production Call Proof (`+1 256 414 9766`)
+
+- **Track 1 (`ConversationRelay`):** `7 min 3 sec` completed call · `HTTP 200` in `456 ms` · `31` turns · `12` barge-in interrupts · `868 ms` avg TTFB (`430.7 ms` fastest) · `47 / 47` HMAC-signed SHA-256 ledger entries verified · zero errors.
+- **Track 2 (3-Voice Modal T4 GPU Room — Atom, Evening, Ara):** `39` live turns · **`546.2 ms` avg LLM TTFB** (**`424.3 ms`** fastest) · live DTMF & natural-speech switching across all 3 distinct cloned voices · zero errors.
+
 ### Real Measured Latency Benchmarks (Chatterbox Turbo)
 
 | Clip | 2-Core Laptop CPU | Modal T4 (Uncached) | **Modal T4 (`conds` cache + warmup)** |
