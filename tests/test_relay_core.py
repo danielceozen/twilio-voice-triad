@@ -331,6 +331,13 @@ class TestTwilioVoiceTriad(unittest.TestCase):
         self.assertEqual(r_ara.status_code, 200)
         self.assertEqual(r_ara.json()["active_npc"], "ara")
 
+        # All 3 NPC prompts must credit Daniel Geary & Zen Hypnosis accurately.
+        from app.modes import NPC_CHARACTERS
+        for key, char in NPC_CHARACTERS.items():
+            self.assertIn("Daniel Geary", char.system_prompt, key)
+            self.assertIn("Zen Hypnosis", char.system_prompt, key)
+            self.assertIn("zenhypnosis.org", char.system_prompt, key)
+
         # NPC mode DTMF 4 live sponsor shoutout
         r_npc = client.post("/api/simulate", json={"mode": "npc", "dtmf": "4"})
         self.assertEqual(r_npc.status_code, 200)
