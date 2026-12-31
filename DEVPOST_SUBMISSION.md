@@ -4,6 +4,7 @@
 **Recommended Track:** **Track 2: The Voice-First NPC** *(also supports Track 1 via keypad `*`!)*  
 **Live Callable Number:** `+1 (256) 414-9766` (`256-41-HYPNO`) *(after Trial upgrade with promo code)*  
 **Public OSS Repo (MIT):** `https://github.com/danielceozen/twilio-voice-triad`  
+**Demo Video (`2:55`, Public):** `https://youtu.be/mDh_2Q7zlt4`  
 **Live Cloud Endpoint:** `https://twilio-voice-triad.onrender.com`
 
 ---
@@ -35,8 +36,8 @@ Dial **one phone number** (`+1 256 414 9766`) and jump live between two complete
 - Upfront AI disclosure, zero medical/cure claims, deterministic 988/911 crisis escalation, strictly inbound caller-initiated calls (zero robocalling).
 
 ## Final Checklist Before Clicking Submit on Devpost
-- [ ] Deploy commit `864e695` live on Render (anti-name-loop fix)
-- [ ] Deploy free Cloudflare 10-min Cron Worker (`scripts/cloudflare_keepalive_worker.js`) so Render never sleeps
-- [ ] Claim `$25` Twilio promo code on Devpost Resources tab & upgrade Twilio off Trial so judges can call from any unverified phone
-- [ ] Record `< 3:00` demo video following `DEMO_VIDEO_SCRIPT.md` and upload to YouTube (Unlisted or Public)
+- [x] Deploy latest commit (`06b8b42`) live on Render (anti-name-loop fix + Daniel Geary / Zen Hypnosis persona grounding)
+- [x] Deploy free Cloudflare 10-min Cron Worker (`scripts/cloudflare_keepalive_worker.js`) so Render never sleeps
+- [x] Record `< 3:00` demo video (`02:55`), upload to YouTube (**Public**), and verify playable + embeddable: `https://youtu.be/mDh_2Q7zlt4`
+- [ ] Claim `$25` Twilio promo code on Devpost Resources tab (opens Jan 4, 2027) & upgrade Twilio off Trial so judges can call from any unverified phone
 - [ ] Paste this submission pack + GitHub URL + video URL + `+1 (256) 414-9766` into Devpost before **Jan 25, 2027, 5:00 PM PT**

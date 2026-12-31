@@ -1,5 +1,7 @@
 # Twilio Voice Triad — Dual-Mode ConversationRelay Server
 
+**Live Demo Video (`2:55`):** https://youtu.be/mDh_2Q7zlt4 · **Live Server:** https://twilio-voice-triad.onrender.com · **Phone Line:** `+1 (256) 414-9766` *(open to all callers after Trial upgrade)*
+
 A clean, open-source, **MIT-licensed** real-time voice AI server built on **Twilio `<ConversationRelay>`**, designed for the **Twilio Voice AI Hackathon** (`$30,000` prize pool).
 
 One FastAPI + WebSocket engine powers **both hackathon tracks** with a live mode switch (`*` on the keypad or separate TwiML webhook URLs):
